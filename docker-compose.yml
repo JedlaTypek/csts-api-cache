@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  # Databáze PostgreSQL
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: postgres-db
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-heslo123}
+      POSTGRES_DB: ${DB_NAME:-dance_db}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks:
+      - dance-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin} -d ${DB_NAME:-dance_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Tvoje vlastní FastAPI
+  fastapi-app:
+    build: ./api
+    container_name: fastapi-app
+    restart: always
+    depends_on:
+      postgres-db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-admin}:${DB_PASSWORD:-heslo123}@postgres-db:5432/${DB_NAME:-dance_db}
+    networks:
+      - dance-net
+
+networks:
+  dance-net:
+    name: dance-net
+    # n8n ho uvidí jako externí síť, ale tento compose ho vytvoří
+
+volumes:
+  db_data:
